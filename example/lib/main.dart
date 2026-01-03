@@ -8,7 +8,7 @@ void main() {
   // provided explicitly by the caller.
   LpeConfig.init(
     appleMerchantId: 'merchant.com.example',
-    googleGatewayMerchantId: 'yourGatewayMerchantId',
+    googleMerchantId: 'yourGatewayMerchantId',
   );
   runApp(const ExampleApp());
 }
@@ -38,8 +38,7 @@ class ExampleHome extends StatefulWidget {
 
 class _ExampleHomeState extends State<ExampleHome> {
   final _amountController = TextEditingController(text: '10.00');
-  final _publishableController = TextEditingController();
-  final _clientSecretController = TextEditingController();
+  final _apiKeyController = TextEditingController();
   final _merchantIdController =
       TextEditingController(text: 'merchant.com.example');
   String _log = '';
@@ -60,28 +59,22 @@ class _ExampleHomeState extends State<ExampleHome> {
                 decoration: const InputDecoration(labelText: 'Amount')),
             const SizedBox(height: 8),
             TextField(
-                controller: _publishableController,
-                decoration: const InputDecoration(
-                    labelText: 'Publishable Key (optional)')),
+                controller: _apiKeyController,
+                decoration:
+                    const InputDecoration(labelText: 'API Key (optional)')),
             const SizedBox(height: 8),
-            TextField(
-                controller: _clientSecretController,
-                decoration: const InputDecoration(
-                    labelText: 'Client Secret (optional)')),
-            const SizedBox(height: 8),
+            // Client secrets are no longer passed from the client; handle server-side.
             TextField(
                 controller: _merchantIdController,
                 decoration: const InputDecoration(
                     labelText: 'Merchant ID (Apple Pay)')),
             const SizedBox(height: 8),
             LearmondPayButtons(
-              publishableKey: _publishableController.text.isEmpty
+              apiKey: _apiKeyController.text.isEmpty
                   ? null
-                  : _publishableController.text,
-              clientSecret: _clientSecretController.text.isEmpty
-                  ? null
-                  : _clientSecretController.text,
-              merchantId: _merchantIdController.text,
+                  : _apiKeyController.text,
+              // clientSecret removed — server-side tokens should be used instead
+              appleMerchantId: _merchantIdController.text,
               amount: _amountController.text,
               currency: 'USD',
               onResult: (r) {
@@ -98,24 +91,15 @@ class _ExampleHomeState extends State<ExampleHome> {
                     onPressed: () async {
                       // If you have a client secret from your server, you can use it directly
                       // Otherwise this should call your server to create a PaymentIntent
-                      final clientSecret =
-                          _clientSecretController.text.isNotEmpty
-                              ? _clientSecretController.text
-                              : null;
                       _appendLog('Manual: invoking card paysheet');
-                      final result = await LearmondPaySheet.show(
-                        context: context,
-                        publishableKey: _publishableController.text.isEmpty
-                            ? 'pk_test_...'
-                            : _publishableController.text,
-                        clientSecret: clientSecret ?? 'pi_test_client_secret',
+                      final result = await Paysheet.instance.present(
+                        context,
                         method: 'card',
-                        title: 'Manual Card Pay',
-                        enableStripeJs: true,
                         amount: _amountController.text,
+                        enableStripeJs: true,
                       );
                       _appendLog(
-                          'Manual card result: success=${result.success}, error=${result.error}');
+                          'Manual card result: success=${result?.success}, error=${result?.errorMessage ?? result?.error}');
                     },
                     child: const Text('Manual Card Paysheet'),
                   ),
@@ -148,7 +132,7 @@ class _ExampleHomeState extends State<ExampleHome> {
                         'merchantArgs': merchantArgs,
                       });
                       _appendLog(
-                          'Manual Apple Pay result: success=${res.success}, error=${res.error}, raw=${res.rawResult}');
+                          'Manual Apple Pay result: success=${res.success}, error=${res.error}');
                     },
                     child: const Text('Manual Apple Pay'),
                   ),
@@ -182,24 +166,16 @@ class _ExampleHomeState extends State<ExampleHome> {
                     onPressed: () async {
                       final args = buildMerchantArgs();
                       _appendLog('Built merchantArgs: $args');
-                      final clientSecret =
-                          _clientSecretController.text.isNotEmpty
-                              ? _clientSecretController.text
-                              : 'pi_test_client_secret';
-                      final result = await LearmondPaySheet.show(
-                        context: context,
-                        publishableKey: _publishableController.text.isEmpty
-                            ? 'pk_test_...'
-                            : _publishableController.text,
-                        clientSecret: clientSecret,
+                      // Merge apiKey into merchantArgs so the sheet can access it
+                      final result = await Paysheet.instance.present(
+                        context,
                         method: 'card',
-                        title: 'Paysheet (builder)',
-                        enableStripeJs: true,
                         amount: _amountController.text,
+                        enableStripeJs: true,
                         merchantArgs: args,
                       );
                       _appendLog(
-                          'Paysheet (builder) result: success=${result.success}, error=${result.error}');
+                          'Paysheet (builder) result: success=${result?.success}, error=${result?.errorMessage ?? result?.error}');
                     },
                     child: const Text('Show Paysheet (builder)'),
                   ),

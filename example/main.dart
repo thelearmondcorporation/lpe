@@ -26,19 +26,17 @@ class HomePage extends StatelessWidget {
         child: ElevatedButton(
           child: const Text('Show Pay Sheet'),
           onPressed: () async {
-            final result = await LearmondPaySheet.show(
-              context: context,
-              publishableKey: 'pk_test_...', // Replace with your key
-              clientSecret: 'pi_..._secret_...', // Replace with your secret
+            final sp = await Paysheet.instance.present(
+              context,
               method: 'card',
-              title: 'Pay \$10.00',
+              amount: '10.00',
             );
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(result.success
+                  content: Text(sp?.success == true
                       ? 'Payment succeeded!'
-                      : 'Payment failed: ${result.error ?? 'Unknown error'}'),
+                      : 'Payment failed: ${sp?.errorMessage ?? sp?.error ?? 'Unknown error'}'),
                 ),
               );
             }

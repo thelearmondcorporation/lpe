@@ -5,7 +5,7 @@ Learmond Pay Element (LPE) provides a reusable Paysheet for any app framework. I
 
 ## Main Operations
 **LearmondPaySheet.show(...)**: Main entry point. Opens the payment sheet and returns a `PaymentResult`.
-**PaymentResult**: Contains the payment result (success, status, paymentIntentId, error, rawResult).
+**PaymentResult**: Contains the payment result (success, paymentIntentId?, error, errorMessage).
 **Supported methods**: 'card', 'us_bank', 'eu_bank', 'apple_pay', 'google_pay'.
 **WebView**: Used to render secure payment elements.
 
@@ -20,6 +20,18 @@ dependencies:
   flutter_inappwebview: ^6.0.0
 ```
 
+Note: The `lpe` package declares common gateway adapter packages so you usually don't need to add them separately. Currently lpe includes:
+
+
+- `flutter_stripe` (Stripe integration helpers)
+- `flutter_braintree` (Braintree integration helpers)
+- `paypal_sdk` (PayPal helpers)
+- `adyen_checkout` (Adyen helpers)
+
+If you require a specific version of any gateway package, override the version in your app's top-level `pubspec.yaml`.
+
+If you require a specific version of any gateway package, override the version in your app's top-level `pubspec.yaml`.
+
 ### 2. Import the Package
 ```dart
 import 'package:lpe/lpe.dart';
@@ -29,8 +41,7 @@ import 'package:lpe/lpe.dart';
 ```dart
 final result = await LearmondPaySheet.show(
   context: context,
-  publishableKey: 'your_publishable_key',
-  clientSecret: 'your_client_secret',
+  apiKey: 'your_api_key',
   method: 'card', // or 'us_bank', 'eu_bank', 'apple_pay', 'google_pay'
   title: 'Pay \$10.00',
 );
@@ -45,56 +56,24 @@ For most apps we recommend embedding the `LearmondPayButtons` widget directly in
 
 ```dart
 LearmondPayButtons(
-  publishableKey: 'pk_test_...', // optional fallback
-  clientSecret: 'pi_test_client_secret', // optional
+  apiKey: 'apiKey', // optional fallback
+  // clientSecret removed; obtain server-side tokens as needed
   merchantId: 'merchant.com.yourdomain', // required for Apple Pay
   amount: '10.00',
   currency: 'USD',
-  onResult: (StripePaymentResult r) {
+  onResult: (PaymentResult r) {
     if (r.success) {
-      // Handle success (r.paymentIntentId or r.rawResult)
+      // Handle success (r.transactionId)
     } else {
       // Handle error r.error
     }
   },
 )
 
-If you want direct control over placement or styling, you can instantiate individual buttons instead of `LearmondPayButtons`:
-
-```dart
-Row(
-  children: [
-    LearmondCardButton(
-      publishableKey: 'pk_test_...',
-      clientSecret: 'pi_test_client_secret',
-      amount: '10.00',
-      merchantName: 'My Shop',
-      merchantInfo: 'Order #1234',
-      summaryItems: [
-        SummaryLineItem(label: 'Subtotal', amountCents: 1000),
-        SummaryLineItem(label: 'Tax', amountCents: 80),
-        SummaryLineItem(label: 'Total', amountCents: 1080),
-      ],
-      onResult: _handleResult,
-    ),
-    SizedBox(width: 8),
-    LearmondApplePayButton(
-      merchantId: 'merchant.com.yourdomain',
-      merchantName: 'My Shop',
-      merchantInfo: 'Order #1234',
-      amount: '10.00',
-      currency: 'USD',
-      onResult: _handleResult,
-    ),
-  ],
-)
-```
-
-When you pass `summaryItems`, the paysheet HTML will render them above the element and prefer the provided total if present; always verify amounts server-side.```
 
 Notes:
 - The widget uses a responsive layout (three buttons on the first row, two centered buttons on the second row) and keeps consistent button sizing.
-- Use `onResult` to process the returned `StripePaymentResult` whether the flow was web-based (card/bank) or native (apple/google). Native flows return raw tokens in `result.rawResult` which you MUST send to your server for verification.
+- Use `onResult` to process the returned `PaymentResult` whether the flow was web-based (card/bank) or native (apple/google). Send any tokens returned by your platform integration to your server for verification.
 - Do not rely on client-supplied amounts — always verify amounts server-side.
 
 ### Embedding `LearmondPayButtons` into your UI (step-by-step)
@@ -109,14 +88,13 @@ import 'package:lpe/lpe.dart';
 
 ```dart
 LearmondPayButtons(
-  publishableKey: 'pk_test_...', // optional fallback
-  clientSecret: 'pi_test_client_secret', // optional (used by web flows)
+  apiKey: 'apiKey', // 
   merchantId: 'merchant.com.yourdomain', // required for Apple Pay
   amount: '10.00', // display amount; server must verify final amount
   currency: 'USD',
-  onResult: (StripePaymentResult r) {
+  onResult: (PaymentResult r) {
     if (r.success) {
-      // Payment succeeded. You may have r.paymentIntentId or r.rawResult (native token)
+      // Payment succeeded. You may have r.transactionId (or platform-specific tokens via your native integration)
     } else {
       // Handle error r.error
     }
@@ -124,11 +102,11 @@ LearmondPayButtons(
 )
 ```
 
-3) Pass dynamic values from your form (amount, merchantId, publishableKey, clientSecret). If you use `TextField` controllers, call `setState()` in `onChanged` so the widget rebuilds with the latest inputs.
+3) Pass dynamic values from your form (amount, merchantId, apiKey). If you use `TextField` controllers, call `setState()` in `onChanged` so the widget rebuilds with the latest inputs.
 
 4) Handling the `onResult` callback:
 - For web-based card and bank flows `StripePaymentResult` usually includes `success`, `status`, and `paymentIntentId`.
-- For native Apple/Google Pay flows the widget returns a `rawResult` containing the device token (Apple: `paymentDataBase64`; Google: `paymentToken`/`paymentDataJson`). **Send these tokens to your server** and finalize the payment there using your payment gateway's API.
+- For native Apple/Google Pay flows the native integration may provide platform-specific tokens (Apple: `paymentDataBase64`; Google: `paymentToken`/`paymentDataJson`). **Send these tokens to your server** and finalize the payment there using your payment gateway's API.
 
 5) Apple Pay & Google Pay setup reminders:
 - iOS: enable Apple Pay in Xcode (`Signing & Capabilities`), add the Merchant ID, and test on a physical device using Apple Sandbox testers.
@@ -167,21 +145,21 @@ import 'package:lpe/lpe.dart';
 
 Card / Bank (web paysheet)
 
-1. Create a PaymentIntent on your server and return the `client_secret`.
-2. Call `LearmondPaySheet.show(...)` and pass the `clientSecret`.
+1. Create a payment intent or server-side token on your server and return the identifier.
+2. Call `LearmondPaySheet.show(...)` and pass any server-provided identifier as required by your gateway integration.
 
 ```dart
 final resp = await http.post(
-  Uri.parse('https://your-server.example/create-payment-intent'),
+  Uri.parse('https://your-server.example/create-payment') // or gateway api call (PayPal),
   body: jsonEncode({'amount_cents': 1000, 'currency': 'usd'}),
   headers: {'Content-Type': 'application/json'},
 );
-final clientSecret = jsonDecode(resp.body)['client_secret'];
+// Extract server-side identifier from response if needed by your gateway
+final serverId = jsonDecode(resp.body)['id'];
 
 final result = await LearmondPaySheet.show(
   context: context,
-  publishableKey: 'pk_test_...',
-  clientSecret: clientSecret,
+  apiKey: 'apiKey',
   method: 'card',
   title: 'Pay \$10.00',
   amount: '10.00',
@@ -218,7 +196,7 @@ final res = await LearmondNativePay.showNativePay({
 if (!res.success) {
   // fallback or show error
 } else {
-  final token = res.rawResult?['paymentDataBase64'];
+  // final token = ... // obtain platform token from your native integration result
   await http.post(
     Uri.parse('https://your-server.example/device-pay'),
     body: jsonEncode({'method': 'apple_pay', 'token': token, 'amount_cents': cents}),
@@ -230,16 +208,14 @@ if (!res.success) {
 Note: The Kotlin plugin reads `merchantArgs` and will prefer `merchantArgs.summaryItems` and `merchantArgs.merchantName` when building the Google Pay request; Apple Pay also honors `summaryItems` and `merchantName`.
 Using `LearmondPayButtons`'s `onResult`
 
-If you embed `LearmondPayButtons`, prefer handling payments in the `onResult` callback — the widget will call the correct flow for each method and return a `StripePaymentResult`. For native flows `r.rawResult` contains the device token to send to your server.
+If you embed `LearmondPayButtons`, prefer handling payments in the `onResult` callback — the widget will call the correct flow for each method and return a `PaymentResult` from the configured paysheet. For native flows, obtain platform tokens from your native integration and send them to your server.
 
 ```dart
 LearmondPayButtons(
   ...,
   onResult: (r) async {
     if (r.success) {
-      if (r.rawResult != null) {
-        // send r.rawResult to server for verification
-      }
+      // send any platform tokens to your server for verification
       // show success UI
     } else {
       // show r.error
@@ -259,7 +235,7 @@ UX tips
 - `result.status`: Payment status string.
 - `result.paymentIntentId`: Payment intent ID.
 - `result.error`: Error message if any.
-- `result.rawResult`: Full payment response.
+-- `result`: PaymentResult from the configured paysheet library.
 
 ### 5. Supported Payment Methods
 - `'card'`: Card entry via secure payment element.
@@ -272,8 +248,8 @@ UX tips
 - The modal sheet size can be adjusted with `initialChildSize`, `minChildSize`, and `maxChildSize`.
 
 ### 7. Requirements
-- You must provide a valid publishable key and client secret from your payment provider.
-- Your backend should create payment intents and provide the client secret.
+- You must provide a valid API key (`apiKey`) from your payment provider.
+- Your backend should create payment intents or tokens as required by your gateway; do not finalize payments solely from the client.
 
 ### 8. Example
 See the README and example folder for a full integration.
@@ -286,7 +262,7 @@ flutter pub get
 flutter run
 ```
 
-The example demonstrates embedding `LearmondPayButtons` with live input fields for amount, publishable key, client secret, and merchant ID.
+The example demonstrates embedding `LearmondPayButtons` with live input fields for amount, API key, and merchant ID.
 ## Native Pay (Apple Pay / Google Pay) — Setup & Usage
 
 This package exposes a native MethodChannel bridge (`lpe/native_pay`) so apps can present device-native pay flows without performing on-device Stripe confirmation. The native flows return device tokens which your backend must exchange/confirm with your chosen payment gateway.
@@ -431,8 +407,8 @@ clearMerchantArgsBuilder();
 - The package also provides a WebView-based Payment Request Button as a fallback. If native availability checks fail, detect and gracefully fall back to the WebView flow.
 - Surface clear messages to users when native pay is unavailable (e.g., "Apple Pay is not available — add a card to Wallet" or "Google Pay not configured on this device").
 
-## Example server snippet (Node/Express) — receive Apple/Google token and confirm with Stripe
-This is a simple example that shows how your server might accept the token and confirm a PaymentIntent with Stripe. Adjust to your gateway.
+## Example server snippet (Node/Express) — receive Apple/Google token and confirm with your gateway
+This snippet shows a generic server endpoint that accepts the device token and forwards it to your payment provider for verification/confirmation. Replace the placeholder call with your gateway-specific API.
 
 ```js
 // POST /api/device-pay
@@ -440,25 +416,17 @@ This is a simple example that shows how your server might accept the token and c
 app.post('/api/device-pay', async (req, res) => {
   const { method, token, amount_cents, currency } = req.body;
   try {
-    // Create PaymentIntent server-side and confirm with the token as payment_method
-    const pi = await stripe.paymentIntents.create({
-      amount: amount_cents,
-      currency,
-      payment_method_data: {
-        type: 'card',
-        // If your gateway supports direct tokenized device payment objects,
-        // attach the token payload here according to the gateway's API.
-      },
-      confirm: true,
-    });
-    res.json({ success: true, paymentIntent: pi });
+    // Example placeholder - call your gateway's token exchange/confirm endpoint
+    // const response = await yourGateway.confirmPayment({ token, amount_cents, currency, method });
+    // adapt this to the gateway's SDK or HTTP API
+    res.json({ success: true, result: /* response */ null });
   } catch (e) {
     res.status(500).json({ success: false, error: e.message });
   }
 });
 ```
 
-Note: The exact server-side flow depends on your gateway. For Stripe you may need to create a `PaymentMethod` from the device token or use `stripe.tokens.create` with the token payload first.
+Note: The exact server-side flow depends on your gateway (Stripe, Braintree, Adyen, etc.). Follow your provider's documentation for exchanging device tokens and confirming payments.
 
 ## QA & Testing Recommendations
 - Test Apple Pay on a real iOS device with Apple Sandbox tester accounts or cards.
@@ -477,7 +445,7 @@ Communication between Flutter and JS is handled via `window.flutter_inappwebview
 
   ```dart
   export 'lpe_config.dart' show LpeConfig;
-  export 'paysheet.dart' show LearmondPaySheet, LearmondNativePay, LearmondPayButtons, StripePaymentResult;
+  export 'paysheet.dart' show LearmondPaySheet, LearmondNativePay, LearmondPayButtons, PaymentResult;
   ```
 
 - To fix analyzer issues about unused imports, remove duplicate or unused `import` lines (e.g., avoid importing `lpe_config.dart` twice in `paysheet.dart`).

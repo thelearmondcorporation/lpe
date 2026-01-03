@@ -21,8 +21,7 @@ You can pass merchant information and an array of summary line items that will b
 import 'package:lpe/lpe.dart';
 
 LearmondPayButtons(
-  publishableKey: 'pk_test_...'
-  clientSecret: 'pi_test_client_secret',
+  apiKey: 'apiKey'
   merchantId: 'merchant.com.yourdomain',
   merchantName: 'My Shop',
   merchantInfo: 'Order #1234',
@@ -42,8 +41,7 @@ Example (recommended):
 import 'package:lpe/lpe.dart';
 
 LearmondPayButtons(
-  publishableKey: 'pk_test_...'
-  clientSecret: 'pi_test_client_secret',
+  apiKey: 'apiKey'
   merchantId: 'merchant.com.yourdomain',
   amount: '10.00',
   onResult: (r) { /* handle */ },
@@ -71,7 +69,7 @@ The widget wires the pay buttons to both the Stripe paysheet and the native Appl
 If you want to use custom-styled buttons instead of `LearmondPayButtons`, call the paysheet or native bridge directly. Typical steps:
 
 1. For card/bank flows, create a PaymentIntent on your server and get the `client_secret`.
-2. Call `LearmondPaySheet.show(...)` with the `clientSecret`.
+2. Call `LearmondPaySheet.show(...)` with any server-side identifier required by your gateway.
 3. For Apple/Google Pay, call `LearmondNativePay.showNativePay(...)` and send the returned token to your server for finalization.
 
 See `lpe/INSTRUCTIONS.md` for complete examples and server integration guidance.

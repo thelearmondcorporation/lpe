@@ -1,6 +1,6 @@
 name: lpe
 description: "Learmond Pay Element - Paysheet built in flutter. Transposable to any app framework."
-version: 0.0.10+2
+version: 0.0.13
 homepage: https://github.com/thelearmondcorporation/lpe
 repository: https://github.com/thelearmondcorporation/lpe
 environment:
@@ -10,10 +10,15 @@ dependencies:
   flutter:
     sdk: flutter
   webview_flutter: ^4.13.0
-  flutter_inappwebview: ^6.1.5
-  flutter_stripe: ^12.1.1
+  paysheet: 2.0.0+4
+  # Included payment gateway adapters (installed with this package).
+  # Adjust versions as needed in your app's pubspec if you need specific versions.
+  flutter_stripe: any
+  flutter_braintree: any
+  adyen_checkout: any
+  paypal_sdk: any
   #
-  # For details regarding assets in packages, see
+  # For details regarding fonts in packages, see
   # https://flutter.dev/to/asset-from-package
   #
   # An image asset can refer to one or more resolution-specific "variants", see
@@ -37,11 +42,6 @@ dependencies:
   #         weight: 700
   #
   # For details regarding fonts in packages, see
-  flutter_test:
-    sdk: flutter
-  # https://flutter.dev/to/font-from-package
-  
-
 flutter:
   plugin:
     platforms:
@@ -54,4 +54,6 @@ flutter:
     - static/assets/GPay_Acceptance_Mark_800.png
 
 dev_dependencies:
- lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  lints: ^6.0.0

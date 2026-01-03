@@ -14,7 +14,7 @@ class _TestPageState extends State<TestPage> {
     text:
         'pk_live_51SdlLTHqP5Gr0iC3ebvTgp6ixHUj53mNrkr3NmoruyCh5vOCMGK9XCBLAA3ifXWD7WQygVrXkKkoN5Fst6ZvQAEj00TRmlD0f7',
   );
-  final _csCtrl = TextEditingController(text: '');
+  // client-secret controller removed; server-side tokens expected
   final _merchantIdCtrl = TextEditingController(text: 'merchant.com.example');
   final _merchantNameCtrl = TextEditingController(
     text: 'Example Merchant Name',
@@ -24,15 +24,22 @@ class _TestPageState extends State<TestPage> {
   );
   final _currencyCtrl = TextEditingController(text: 'USD');
 
-  void _onResult(StripePaymentResult r) {
+  void _onResult(dynamic r) {
     final messenger = ScaffoldMessenger.of(context);
-    if (r.success) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Payment success: ${r.status ?? 'ok'}')),
-      );
+    bool success = false;
+    String? error;
+    if (r is PaymentResult) {
+      success = r.success;
+      error = r.error ?? r.errorMessage;
+    } else if (r != null) {
+      // Fallback: try to stringify unknown result
+      error = r.toString();
+    }
+    if (success) {
+      messenger.showSnackBar(const SnackBar(content: Text('Payment success')));
     } else {
       messenger.showSnackBar(
-        SnackBar(content: Text('Payment failed: ${r.error ?? 'unknown'}')),
+        SnackBar(content: Text('Payment failed: ${error ?? 'unknown'}')),
       );
     }
   }
@@ -54,7 +61,6 @@ class _TestPageState extends State<TestPage> {
   void dispose() {
     _amountCtrl.dispose();
     _pkCtrl.dispose();
-    _csCtrl.dispose();
     _merchantIdCtrl.dispose();
     _merchantNameCtrl.dispose();
     _merchantInfoCtrl.dispose();
@@ -84,17 +90,11 @@ class _TestPageState extends State<TestPage> {
               TextFormField(
                 controller: _pkCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Publishable Key (pk_test_...)',
+                  labelText: 'API Key (APIKEY)',
                 ),
               ),
               const SizedBox(height: 8),
-              TextFormField(
-                controller: _csCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Client Secret (pi_..._secret_)',
-                ),
-              ),
-              const SizedBox(height: 8),
+              // Client secret removed from the widget API; handle server-side if needed.
               TextFormField(
                 controller: _merchantIdCtrl,
                 decoration: const InputDecoration(
@@ -120,11 +120,10 @@ class _TestPageState extends State<TestPage> {
               const SizedBox(height: 8),
 
               // Use the package-provided layout so individual buttons match LearmondPayButtons sizing
-              LearmondIndividualButtons(
-                publishableKey: _pkCtrl.text,
-                clientSecret: _csCtrl.text,
-                merchantId: _merchantIdCtrl.text,
-                googleGatewayMerchantId: null,
+              LearmondPayButtons(
+                apiKey: _pkCtrl.text,
+                appleMerchantId: _merchantIdCtrl.text,
+                googleMerchantId: null,
                 merchantArgs: merchantArgs,
                 merchantName: _merchantNameCtrl.text,
                 merchantInfo: _merchantInfoCtrl.text,
@@ -135,19 +134,7 @@ class _TestPageState extends State<TestPage> {
 
               const SizedBox(height: 20),
 
-              // Also show the single-line buttons widget for comparison
-              LearmondPayButtons(
-                publishableKey: _pkCtrl.text,
-                clientSecret: _csCtrl.text,
-                merchantId: _merchantIdCtrl.text,
-                merchantArgs: merchantArgs,
-                merchantName: _merchantNameCtrl.text,
-                merchantInfo: _merchantInfoCtrl.text,
-                amount: _amountCtrl.text,
-                currency: _currencyCtrl.text,
-                onResult: _onResult,
-              ),
-
+              // Duplicate buttons removed; use the single `LearmondPayButtons` above.
               const SizedBox(height: 16),
 
               ElevatedButton(
